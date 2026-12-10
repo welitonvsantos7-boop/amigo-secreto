@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Amigo Secreto — 24 de Dezembro</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      background: #f1f5f9;
+      color: #0f172a;
+      margin: 0;
+      padding: 16px;
+    }
+    .caixa {
+      max-width: 680px;
+      margin: 0 auto;
+      background: #ffffff;
+      padding: 20px;
+      border-radius: 14px;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
+    }
+    h1 {
+      font-size: 20px;
+      margin: 0 0 6px 0;
+      color: #0f172a;
+    }
+    .sub {
+      font-size: 14px;
+      color: #475569;
+      margin: 0 0 16px 0;
+    }
+    .busca {
+      width: 100%;
+      padding: 12px 14px;
+      font-size: 15px;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      box-sizing: border-box;
+      margin-bottom: 14px;
+    }
+    .lista-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 10px;
+      border-bottom: 1px solid #e2e8f0;
+      gap: 10px;
+    }
+    .nome {
+      font-weight: 600;
+      font-size: 15px;
+    }
+    .acoes {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .link-codigo {
+      display: inline-block;
+      background: #15803d;
+      color: #ffffff;
+      text-decoration: none;
+      padding: 8px 13px;
+      border-radius: 8px;
+      font-family: monospace;
+      font-size: 14px;
+      font-weight: bold;
+      cursor: pointer;
+      border: none;
+    }
+    .link-codigo:hover {
+      background: #166534;
+    }
+    .link-codigo.usado,
+    .link-codigo.usado:hover {
+      background: #94a3b8;
+      color: #f8fafc;
+      cursor: not-allowed;
+    }
+    .btn-copiar-link {
+      background: #e2e8f0;
+      color: #1e293b;
+      border: none;
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-copiar-link:hover {
+      background: #cbd5e1;
+    }
+    .tela-revelacao {
+      text-align: center;
+      padding: 16px 8px;
+    }
+    .etiqueta-codigo {
+      display: inline-block;
+      background: #eff6ff;
+      color: #1d4ed8;
+      font-family: monospace;
+      font-weight: bold;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      margin-bottom: 10px;
+    }
+    .sorteado-destaque {
+      font-size: 28px;
+      font-weight: 800;
+      color: #15803d;
+      background: #dcfce7;
+      border: 2px solid #86efac;
+      padding: 20px 14px;
+      border-radius: 12px;
+      margin: 16px 0;
+    }
+    .bloqueado-caixa {
+      font-size: 17px;
+      font-weight: 700;
+      color: #991b1b;
+      background: #fee2e2;
+      border: 2px solid #fca5a5;
+      padding: 18px 14px;
+      border-radius: 12px;
+      margin: 16px 0;
+    }
+    .aviso-privacidade {
+      font-size: 13px;
+      color: #64748b;
+      margin-bottom: 18px;
+    }
+    .btn-voltar {
+      background: #0f172a;
+      color: #ffffff;
+      border: none;
+      padding: 13px 18px;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: bold;
+      cursor: pointer;
+      width: 100%;
+    }
+    .rodape-admin {
+      margin-top: 20px;
+      padding-top: 12px;
+      border-top: 1px dashed #cbd5e1;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: #64748b;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .btn-reset {
+      background: transparent;
+      color: #64748b;
+      border: 1px solid #cbd5e1;
+      padding: 5px 9px;
+      border-radius: 6px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .btn-reset:hover {
+      background: #f8fafc;
+      color: #0f172a;
+    }
+  </style>
+</head>
+<body>
+  <div class="caixa" id="app">Carregando sorteio...</div>
+
+  <script>
+    const API_URL = "https://script.google.com/macros/s/AKfycbwvpZm8yjtDqPhgL2I_aSMXls0pLdjZQYo1j6ad_EICH9AH-1z6QRz1BuBGU3D4XCde/exec";
+    const INTERVALO_ATUALIZACAO_MS = 4000;
+
+    const app = document.getElementById("app");
+    let participantes = [];
+    let codigosAbertos = new Set();
+    let ocupacaoEmAndamento = false;
+
+    function obterCodigoDaUrl() {
+      const params = new URLSearchParams(window.location.search);
+      const cod = params.get("c");
+      return cod ? cod.trim().toUpperCase() : null;
+    }
+
+    async function chamarApi(paramsObj) {
+      const url = new URL(API_URL);
+      Object.entries(paramsObj).forEach(([chave, valor]) => {
+        url.searchParams.set(chave, valor);
+      });
+      const resp = await fetch(url.toString(), { cache: "no-store" });
+      if (!resp.ok) {
+        throw new Error("Falha ao comunicar com a planilha.");
+      }
+      return resp.json();
+    }
+
+    async function buscarStatus(silencioso = false) {
+      try {
+        const dados = await chamarApi({ acao: "status" });
+        if (!dados.ok) throw new Error(dados.mensagem || "Erro ao ler planilha.");
+
+        participantes = Array.isArray(dados.participantes) ? dados.participantes : [];
+        codigosAbertos = new Set(
+          (Array.isArray(dados.abertos) ? dados.abertos : []).map(c => String(c).toUpperCase())
+        );
+
+        const inputBusca = document.getElementById("campoBusca");
+        const termoAtual = inputBusca ? inputBusca.value : "";
+
+        if (!obterCodigoDaUrl()) {
+          renderizarLista(termoAtual);
+        }
+      } catch (err) {
+        if (!silencioso && participantes.length === 0) {
+          app.innerHTML = `
+            <div class="tela-revelacao">
+              <h1>Erro ao carregar</h1>
+              <p class="sub">${err.message}</p>
+              <button class="btn-voltar" onclick="iniciarApp()">Tentar novamente</button>
+            </div>
+          `;
+        }
+      }
+    }
+
+    async function abrirCodigoNaPlanilha(codigo) {
+      if (ocupacaoEmAndamento) return;
+      ocupacaoEmAndamento = true;
+
+      app.innerHTML = `
+        <div class="tela-revelacao">
+          <h1>Verificando código...</h1>
+          <p class="sub">Consultando e registrando na planilha.</p>
+        </div>
+      `;
+
+      try {
+        const resultado = await chamarApi({ acao: "abrir", codigo: codigo });
+
+        if (!resultado.ok && resultado.motivo === "ja_aberto") {
+          codigosAbertos.add(codigo.toUpperCase());
+          app.innerHTML = `
+            <div class="tela-revelacao">
+              <div class="etiqueta-codigo">Código: ${resultado.codigo || codigo}</div>
+              <h1>Olá, ${resultado.nome || "participante"}!</h1>
+              <div class="bloqueado-caixa">${resultado.mensagem || "Este nome/código já foi aberto e não pode ser acessado novamente."}</div>
+              <p class="aviso-privacidade">Você pode voltar para a lista e abrir o seu próprio nome, caso ele ainda não tenha sido aberto.</p>
+              <button class="btn-voltar" onclick="voltarParaInicio()">Voltar para a lista</button>
+            </div>
+          `;
+          return;
+        }
+
+        if (!resultado.ok) {
+          app.innerHTML = `
+            <div class="tela-revelacao">
+              <h1>Código não encontrado</h1>
+              <p class="sub">${resultado.mensagem || "Verifique se o link enviado está completo."}</p>
+              <button class="btn-voltar" onclick="voltarParaInicio()">Voltar para a lista</button>
+            </div>
+          `;
+          return;
+        }
+
+        codigosAbertos.add(resultado.codigo.toUpperCase());
+
+        app.innerHTML = `
+          <div class="tela-revelacao">
+            <div class="etiqueta-codigo">Código: ${resultado.codigo}</div>
+            <h1>Olá, ${resultado.nome}!</h1>
+            <p class="sub">O seu amigo secreto é:</p>
+            <div class="sorteado-destaque">${resultado.tirou}</div>
+            <p class="aviso-privacidade">Este código foi registrado como aberto na planilha e agora está bloqueado para todos os aparelhos.</p>
+            <button class="btn-voltar" onclick="voltarParaInicio()">Ocultar e voltar para a lista</button>
+          </div>
+        `;
+      } catch (err) {
+        app.innerHTML = `
+          <div class="tela-revelacao">
+            <h1>Erro ao abrir código</h1>
+            <p class="sub">${err.message}</p>
+            <button class="btn-voltar" onclick="voltarParaInicio()">Voltar para a lista</button>
+          </div>
+        `;
+      } finally {
+        ocupacaoEmAndamento = false;
+      }
+    }
+
+    function navegarParaCodigo(codigo) {
+      if (codigosAbertos.has(codigo.toUpperCase())) {
+        buscarStatus(true);
+        return;
+      }
+      const url = new URL(window.location.href);
+      url.searchParams.set("c", codigo);
+      window.history.pushState({}, "", url);
+      abrirCodigoNaPlanilha(codigo);
+    }
+
+    function voltarParaInicio() {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("c");
+      window.history.pushState({}, "", url);
+      renderizarLista("");
+      buscarStatus(true);
+    }
+
+    function copiarTexto(texto, aoSucesso) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(texto)
+          .then(aoSucesso)
+          .catch(() => copiarFallback(texto, aoSucesso));
+      } else {
+        copiarFallback(texto, aoSucesso);
+      }
+    }
+
+    function copiarFallback(texto, aoSucesso) {
+      const textarea = document.createElement("textarea");
+      textarea.value = texto;
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand("copy");
+        aoSucesso();
+      } catch (e) {}
+      document.body.removeChild(textarea);
+    }
+
+    function copiarLinkIndividual(pessoa, botao) {
+      const urlBase = window.location.origin + window.location.pathname;
+      const linkCompleto = `${urlBase}?c=${pessoa.codigo}`;
+      const textoWhatsApp = `*Amigo Secreto (24/12) — ${pessoa.nome}*\nAcesse pelo link para ver quem você tirou:\n${linkCompleto}`;
+      copiarTexto(textoWhatsApp, () => {
+        const original = botao.textContent;
+        botao.textContent = "Copiado!";
+        setTimeout(() => { botao.textContent = original; }, 1500);
+      });
+    }
+
+    async function resetarBloqueios() {
+      if (!confirm("ATENÇÃO: isso vai apagar a marcação de aberto na planilha para TODOS os celulares. Deseja continuar?")) {
+        return;
+      }
+      try {
+        const res = await chamarApi({ acao: "reset" });
+        if (!res.ok) throw new Error(res.mensagem || "Falha ao resetar.");
+        codigosAbertos.clear();
+        renderizarLista("");
+      } catch (err) {
+        alert("Erro ao resetar: " + err.message);
+      }
+    }
+
+    function renderizarLista(termoInicial = "") {
+      app.innerHTML = `
+        <h1>Amigo Secreto — 24 de Dezembro</h1>
+        <p class="sub">Atualiza a cada 4s pela planilha: cada nome/código só pode ser aberto <strong>uma única vez</strong>.</p>
+        <input type="text" id="campoBusca" class="busca" placeholder="Buscar nome..." />
+        <div id="containerLista"></div>
+        <div class="rodape-admin">
+          <span>${participantes.length} participantes • Planilha</span>
+          <button class="btn-reset" id="btnReset">Resetar planilha</button>
+        </div>
+      `;
+
+      const campoBusca = document.getElementById("campoBusca");
+      campoBusca.value = termoInicial;
+      campoBusca.addEventListener("input", filtrarLista);
+      document.getElementById("btnReset").addEventListener("click", resetarBloqueios);
+      filtrarLista();
+    }
+
+    function filtrarLista() {
+      const input = document.getElementById("campoBusca");
+      const termo = input ? input.value.trim().toLowerCase() : "";
+      const container = document.getElementById("containerLista");
+      if (!container) return;
+
+      container.innerHTML = "";
+      const filtrados = participantes.filter(p =>
+        p.nome.toLowerCase().includes(termo) || p.codigo.toLowerCase().includes(termo)
+      );
+
+      if (filtrados.length === 0) {
+        container.innerHTML = `<p class="sub">Nenhum participante encontrado.</p>`;
+        return;
+      }
+
+      for (const p of filtrados) {
+        const codUpper = p.codigo.toUpperCase();
+        const jaUsado = codigosAbertos.has(codUpper);
+
+        const item = document.createElement("div");
+        item.className = "lista-item";
+
+        const spanNome = document.createElement("span");
+        spanNome.className = "nome";
+        spanNome.textContent = p.nome;
+
+        const acoes = document.createElement("div");
+        acoes.className = "acoes";
+
+        const btnCopiar = document.createElement("button");
+        btnCopiar.className = "btn-copiar-link";
+        btnCopiar.textContent = "Copiar Link";
+        btnCopiar.onclick = () => copiarLinkIndividual(p, btnCopiar);
+
+        const linkAbrir = document.createElement("a");
+        linkAbrir.className = jaUsado ? "link-codigo usado" : "link-codigo";
+        linkAbrir.href = `?c=${p.codigo}`;
+        linkAbrir.textContent = jaUsado ? "JÁ ABERTO" : p.codigo;
+        linkAbrir.setAttribute("aria-disabled", jaUsado ? "true" : "false");
+        linkAbrir.onclick = (e) => {
+          e.preventDefault();
+          if (jaUsado) return;
+          navegarParaCodigo(p.codigo);
+        };
+
+        acoes.appendChild(btnCopiar);
+        acoes.appendChild(linkAbrir);
+        item.appendChild(spanNome);
+        item.appendChild(acoes);
+        container.appendChild(item);
+      }
+    }
+
+    async function iniciarApp() {
+      const codigoUrl = obterCodigoDaUrl();
+      if (codigoUrl) {
+        await buscarStatus(true);
+        await abrirCodigoNaPlanilha(codigoUrl);
+      } else {
+        await buscarStatus(false);
+      }
+    }
+
+    setInterval(() => {
+      if (!obterCodigoDaUrl() && !ocupacaoEmAndamento && document.visibilityState === "visible") {
+        buscarStatus(true);
+      }
+    }, INTERVALO_ATUALIZACAO_MS);
+
+    window.addEventListener("popstate", iniciarApp);
+    iniciarApp();
+  </script>
+</body>
+</html>
