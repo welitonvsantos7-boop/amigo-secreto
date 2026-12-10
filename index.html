@@ -29,6 +29,7 @@
       font-size: 14px;
       color: #475569;
       margin: 0 0 16px 0;
+      word-break: break-word;
     }
     .busca {
       width: 100%;
@@ -173,7 +174,7 @@
   <div class="caixa" id="app">Carregando sorteio...</div>
 
   <script>
-    const API_URL = "https://script.google.com/macros/s/AKfycbwvpZm8yjtDqPhgL2I_aSMXls0pLdjZQYo1j6ad_EICH9AH-1z6QRz1BuBGU3D4XCde/exec";
+    const API_URL = "https://script.google.com/macros/s/AKfycbyEo5yXyzZ1XHSF4gCNwetDdQmBYGR-QDWZOkiyiL7XbhF7SCaatVbpRJ0-NR3j8Zdu/exec";
     const INTERVALO_ATUALIZACAO_MS = 4000;
 
     const app = document.getElementById("app");
@@ -198,25 +199,33 @@
         url.searchParams.set("_t", String(Date.now()));
 
         const script = document.createElement("script");
+        let respondido = false;
+
         const timeout = setTimeout(() => {
+          if (respondido) return;
+          respondido = true;
           limpar();
           reject(new Error("Tempo esgotado ao conectar com a planilha."));
         }, 12000);
 
         function limpar() {
           clearTimeout(timeout);
-          delete window[nomeCallback];
+          try { delete window[nomeCallback]; } catch (e) { window[nomeCallback] = undefined; }
           if (script.parentNode) script.parentNode.removeChild(script);
         }
 
         window[nomeCallback] = (dados) => {
+          if (respondido) return;
+          respondido = true;
           limpar();
           resolve(dados);
         };
 
         script.onerror = () => {
+          if (respondido) return;
+          respondido = true;
           limpar();
-          reject(new Error("Falha ao carregar resposta do Google Apps Script."));
+          reject(new Error("Bloqueio ou falha de rede ao carregar o script do Google Apps Script."));
         };
 
         script.src = url.toString();
