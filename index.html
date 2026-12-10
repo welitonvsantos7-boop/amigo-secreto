@@ -187,7 +187,7 @@
       return cod ? cod.trim().toUpperCase() : null;
     }
 
-    function chamarApiJsonp(paramsObj) {
+    function chamarApi(paramsObj) {
       return new Promise((resolve, reject) => {
         const nomeCallback = "__cbAmigoSecreto_" + Date.now() + "_" + Math.floor(Math.random() * 100000);
         const url = new URL(API_URL);
@@ -216,34 +216,12 @@
 
         script.onerror = () => {
           limpar();
-          reject(new Error("Não foi possível carregar dados da planilha."));
+          reject(new Error("Falha ao carregar resposta do Google Apps Script."));
         };
 
         script.src = url.toString();
         document.head.appendChild(script);
       });
-    }
-
-    async function chamarApi(paramsObj) {
-      const url = new URL(API_URL);
-      Object.entries(paramsObj).forEach(([chave, valor]) => {
-        url.searchParams.set(chave, valor);
-      });
-      url.searchParams.set("_t", String(Date.now()));
-
-      try {
-        const resp = await fetch(url.toString(), {
-          method: "GET",
-          cache: "no-store",
-          redirect: "follow"
-        });
-        if (!resp.ok) {
-          throw new Error("Erro HTTP " + resp.status);
-        }
-        return await resp.json();
-      } catch (errFetch) {
-        return await chamarApiJsonp(paramsObj);
-      }
     }
 
     async function buscarStatus(silencioso = false) {
